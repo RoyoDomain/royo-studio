@@ -12,7 +12,7 @@ binding = "DB"
 database_name = "royo-studio"
 database_id = "PASTE_DATABASE_ID"
 
-[vars]
-TEAM_DOMAIN = ""   # yourteam.cloudflareaccess.com
-ACCESS_AUD = ""    # Application Audience tag from the Access application
-OWNER_EMAIL = ""   # the only email allowed in
+# This repository is public, so these are not written here. Set each with: npx wrangler secret put NAME
+#   TEAM_DOMAIN  yourteam.cloudflareaccess.com
+#   ACCESS_AUD   Application Audience tag from the Access application
+#   OWNER_EMAIL  the only email allowed in
