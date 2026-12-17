@@ -24,6 +24,7 @@ export const isDoor = t => ['door', 'double', 'main', 'sliding', 'shutter', 'ope
 
 // [label, width, depth, height, group]
 export const FURN = {
+  ttable: ['Table tennis table', 1.525, 2.74, 0.76, 'Sports'],
   table2: ['Table for 2', 1.5, 0.8, 0.75, 'Dining'], table4: ['Table for 4', 1.8, 1.7, 0.75, 'Dining'], table6: ['Table for 6', 2.4, 1.8, 0.75, 'Dining'],
   round: ['Round table', 2.0, 2.0, 0.75, 'Dining'], counter: ['Counter', 2.4, 0.7, 1.05, 'Dining'], stool: ['Stool row', 2.0, 0.45, 0.65, 'Dining'],
   chairs: ['Chair row', 3.0, 0.65, 0.85, 'Seating'], sofa: ['Sofa', 2.2, 0.9, 0.8, 'Seating'], armchair: ['Armchair', 0.9, 0.9, 0.8, 'Seating'], bench: ['Bench', 1.8, 0.5, 0.45, 'Seating'], coffee: ['Coffee table', 1.0, 0.6, 0.4, 'Seating'], tv: ['TV unit', 1.8, 0.45, 1.2, 'Seating'],

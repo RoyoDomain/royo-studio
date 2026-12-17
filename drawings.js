@@ -46,6 +46,7 @@ export function symbol(D, f, soft = 'faint') {
   switch (f.type) {
     case 'table2': box(-.22, -.5, .22, .5); for (const u of [-.37, .37]) box(u - .12, -.3, u + .12, .3, { stroke: soft }); break;
     case 'table4': case 'table6': { box(-.32, -.26, .32, .26); const n = f.type === 'table6' ? 3 : 2; for (let i = 0; i < n; i++) { const u = -.32 + .64 * (i + .5) / n; for (const v of [-.4, .4]) box(u - .1, v - .1, u + .1, v + .1, { stroke: soft }); } break; }
+    case 'ttable': box(-.5, -.5, .5, .5); D.line('FURN', ...P(-.6, 0), ...P(.6, 0), { stroke: 'soft', w: .9 }); D.line('FURN', ...P(0, -.5), ...P(0, .5), { stroke: soft, w: .4 }); break;
     case 'round': dot(0, 0, small * .3); for (let i = 0; i < 6; i++) dot(Math.cos(i * Math.PI / 3) * .4, Math.sin(i * Math.PI / 3) * .4, small * .1, { stroke: soft }); break;
     case 'chairs': case 'stool': { const n = Math.max(2, Math.round(f.w / .6)); for (let i = 0; i < n; i++) box(-.5 + i / n + .04 / n, -.4, -.5 + (i + 1) / n - .1 / n, .4); break; }
     case 'bed': case 'bed1': box(-.5, -.5, .5, .5); box(-.5, -.5, .5, .15, { stroke: soft }); for (const u of f.type === 'bed' ? [-.25, .25] : [0]) box(u - .18, .26, u + .18, .43); break;

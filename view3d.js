@@ -207,6 +207,7 @@ export function makeViewer(host, hooks = {}) {
         case 'coffee': case 'dresser': b(w, .05, d, wood, 0, h - .05, 0); legs(w, d, h - .05); break;
         case 'tv': b(w, .45, d, wood, 0, 0, 0); b(w * .7, .62, .05, dark, 0, .6, -d * .2); break;
         case 'bench': b(w, .07, d, wood, 0, .42, 0); legs(w, d, .42); break;
+        case 'ttable': b(w, .03, d, mat(0x1f4e8c, { roughness: .9 }), 0, h - .03, 0); b(.02, .004, d, white, 0, h, 0); for (const k of [-1, 1]) { b(.02, .004, d, white, k * (w / 2 - .01), h, 0); b(w, .004, .02, white, 0, h, k * (d / 2 - .01)); } b(w + .3, .15, .012, dark, 0, h, 0); legs(w - .2, d - .6, h - .03); break;
         case 'bed': case 'bed1': b(w, .3, d, wood, 0, .08, 0); b(w - .08, .18, d - .12, white, 0, .36, 0); b(w - .06, .06, d * .55, cloth, 0, .53, d * .2); b(w, .95, .08, wood, 0, .08, -d / 2 + .04); for (const k of f.type === 'bed' ? [-1, 1] : [0]) b(.55, .1, .34, white, k * w * .24, .54, -d * .34); break;
         case 'wardrobe': b(w, h, d, wood, 0, 0, 0); b(.02, h - .2, .02, dark, 0, .1, d / 2 + .01); break;
         case 'desk': b(w, .05, d * .55, pale, 0, .72, -d * .2); legs(w, d * .55, .72); b(.55, .34, .03, dark, 0, .86, -d * .35); b(.12, .12, .08, dark, 0, .75, -d * .35); chair(0, d * .22, Math.PI, cloth); break;
