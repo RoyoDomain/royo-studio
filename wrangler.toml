@@ -1,0 +1,18 @@
+name = "royo-studio"
+main = "server/worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "royo-studio"
+database_id = "PASTE_DATABASE_ID"
+
+[vars]
+TEAM_DOMAIN = ""   # yourteam.cloudflareaccess.com
+ACCESS_AUD = ""    # Application Audience tag from the Access application
+OWNER_EMAIL = ""   # the only email allowed in

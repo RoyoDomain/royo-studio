@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+android/build/
+android/assets/
+android/keys/
+*.keystore
+*.jks
+.dev.vars
+.wrangler/
