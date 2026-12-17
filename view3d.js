@@ -96,7 +96,7 @@ export function makeViewer(host, hooks = {}) {
   const glassMat = () => mat(0xa9d3e4, { transparent: true, opacity: .34, roughness: .06, metalness: .45, depthWrite: false });
   function wallMat(type, s, interior, colour) {
     if (type === 'glass') return glassMat();
-    if (type === 'puf' || type === 'pufglass') return mat(0xffffff, { map: T.panelTex(colour || '#e8ecee'), roughness: .45, metalness: .15 });
+    if (type === 'puf' || type === 'pufglass' || type === 'aacpuf') return mat(0xffffff, { map: T.panelTex(colour || '#e8ecee'), roughness: .45, metalness: .15 });
     if (type === 'mesh') return mat(0xffffff, { map: T.meshTex(), alphaTest: .35, side: THREE.DoubleSide });
     if (colour) { if (type === 'sheet') return mat(0xffffff, { map: T.ribTex(colour), roughness: .5, metalness: .25 }); if (type === 'acp') return mat(0xffffff, { map: T.panelTex(colour), roughness: .32, metalness: .35 }); if (type === 'board' || type === 'brick' || type === 'half') return mat(colour); }
     if (type === 'jaali') return mat(0xffffff, { map: T.jaaliTex(), alphaTest: .5 });
@@ -148,6 +148,14 @@ export function makeViewer(host, hooks = {}) {
         const geo = new THREE.ExtrudeGeometry(sh, { depth: w.t, bevelEnabled: false }); geo.translate(0, 0, -w.t / 2);
         mesh(geo, m, w.mat !== 'glass');
         if (cut) { let at = a; for (const o of [...mine.filter(o => o.y1 >= top[0][1] - .02), { u0: b, u1: b }]) { if (o.u0 - at > .02) box(o.u0 - at, .04, w.t + .02, mat(0x26292c), (at + o.u0) / 2, top[0][1] + .01, 0); at = Math.max(at, o.u1); } }
+      }
+      if (w.mat === 'aacpuf') {
+        // solid AAC below, the thin panel above, and a seat ledge built into the wall
+        const up = Math.min(s.dado, cut ? cutH : s.dado), aac = mat(0xa7a49d, { roughness: .95 }), seat = mat(0x8f8a80, { roughness: .8 });
+        const run = (limit, fn) => { let at = 0; for (const o of [...holes.filter(o => o.y0 < limit).sort((p, q) => p.u0 - q.u0), { u0: w.len, u1: w.len }]) { if (o.u0 - at > .05) fn(at, o.u0); at = Math.max(at, o.u1); } };
+        run(up, (a, b) => box(b - a, up, .2, aac, (a + b) / 2, up / 2, 0));
+        for (const o of holes.filter(o => o.y0 > .02 && o.y0 < up)) box(o.u1 - o.u0, o.y0, .2, aac, (o.u0 + o.u1) / 2, o.y0 / 2, 0);
+        if (s.seatH > 0 && w.ext) run(s.seatH, (a, b) => box(b - a, .1, .45, seat, (a + b) / 2, s.seatH - .05, inward * .32));
       }
       if (w.mat === 'glass') { const fm = mat(0x252b30, { metalness: .5, roughness: .4 }), n = Math.max(1, Math.round(w.len / 1.2));
         for (let i = 0; i <= n; i++) { const u = i * w.len / n; if (holes.some(o => u > o.u0 + .05 && u < o.u1 - .05)) continue; const h = topAt(top, u); on0(.05, h, w.t + .05, fm, u, 0, 0); }

@@ -42,7 +42,7 @@ export function roofPlane(kind, eave, top, pts, dir) {
   return { H, P, lo, hi, mid, kind, eave, top: kind === 'flat' || kind === 'open' ? eave : top };
 }
 // room-side walls, and the extra choices they have
-export const SIDEWALLS = ['open', 'half', 'sheet', 'board', 'brick', 'jaali', 'stone', 'glass', 'timber', 'acp', 'louvre', 'puf', 'pufglass', 'mesh'];
+export const SIDEWALLS = ['open', 'half', 'sheet', 'board', 'brick', 'jaali', 'stone', 'glass', 'timber', 'acp', 'louvre', 'puf', 'pufglass', 'mesh', 'aacpuf'];
 export const AREAS = { // label, rate key, colour
   lawn: ['Lawn', 'a_lawn', '#9fcf7f'], paving: ['Paving', 'a_paving', '#d9c7b0'], parking: ['Parking yard', 'a_parking', '#aab3b9'], road: ['Internal road', 'a_road', '#8d969c'],
   gravel: ['Gravel yard', 'a_gravel', '#d4cdbd'], garden: ['Garden beds', 'a_garden', '#6fae62'], orchard: ['Orchard / plantation', 'a_orchard', '#7ba35a'],

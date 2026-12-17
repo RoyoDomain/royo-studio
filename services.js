@@ -67,7 +67,7 @@ export function services(s, g, roofArea) {
   if (!rooms && s.vent === 'natural' && !ac && ['front', 'back', 'left', 'right'].filter(k => ['open', 'half', 'jaali', 'louvre'].includes(s[k])).length === 0 && s.windows + s.vents < area / 25) bad('Natural ventilation with closed walls and few openings will feel stuffy. Add openings or choose mechanical ventilation.');
 
   // electrical
-  const [lightName, watt, lumen] = LIGHTS[s.lightType], lights = Math.max(1, Math.ceil(s.lux * area / (lumen * .5)));
+  const [lightName, watt, lumen] = LIGHTS[s.lightType], lights = s.lightCount || Math.max(1, Math.ceil(s.lux * area / (lumen * .5)));
   const fans = s.fanType === 'ceiling' ? Math.ceil(area / 13) : s.fanType === 'wall' ? Math.ceil(area / 20) : s.fanType === 'hvls' ? Math.max(1, Math.ceil(area / 180)) : 0;
   const sockets = s.sockets || Math.max(4, Math.ceil(area / 9));
   add('wiring', area); add('light_' + s.lightType, lights); if (fans) add('fan_' + s.fanType, fans); add('socket', sockets);

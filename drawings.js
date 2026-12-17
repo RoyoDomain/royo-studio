@@ -90,7 +90,7 @@ export function wallPoly(w, u0, u1) {
   const a = add(w.a, [w.ux, w.uz], u0), b = add(w.a, [w.ux, w.uz], u1), n = w.inward || [-w.uz, w.ux], o0 = w.off - w.t / 2, o1 = w.off + w.t / 2;
   return [add(a, n, o0), add(b, n, o0), add(b, n, o1), add(a, n, o1)];
 }
-export const WALLFILL = { brick: 'wall', stone: 'soft', half: 'soft', board: 'soft', sheet: 'wall', timber: 'timber', acp: 'soft', glass: 'glass', jaali: 'brick', louvre: 'soft' };
+export const WALLFILL = { brick: 'wall', stone: 'soft', half: 'soft', board: 'soft', sheet: 'wall', timber: 'timber', acp: 'soft', glass: 'glass', jaali: 'brick', louvre: 'soft', aacpuf: 'soft' };
 
 export function planOpening(D, w, o) {
   const u = D.u, n = w.inward || [-w.uz, w.ux], dir = [w.ux, w.uz], mid = w.off;
@@ -258,7 +258,7 @@ function roomDims(D, rooms, F) {
 
 // ---------- elevations ----------
 const VIEWS = { front: { sx: p => p[0], depth: p => p[2], n: [0, 1] }, back: { sx: p => -p[0], depth: p => -p[2], n: [0, -1] }, right: { sx: p => -p[2], depth: p => p[0], n: [1, 0] }, left: { sx: p => p[2], depth: p => -p[0], n: [-1, 0] } };
-const FILL = { glass: 'glass', sheet: 'sheet', board: 'board', brick: 'brick', stone: 'stone', half: 'brick', timber: 'timber', acp: 'acp', jaali: 'brick', louvre: 'board' };
+const FILL = { glass: 'glass', sheet: 'sheet', board: 'board', brick: 'brick', stone: 'stone', half: 'brick', timber: 'timber', acp: 'acp', jaali: 'brick', louvre: 'board', aacpuf: 'board' };
 export function elevation(s, e, side, opt = {}) {
   const M = e.M, g = e.g, F = makeFmt(opt.unit || 'ft'), V = VIEWS[side], main = M.main;
   const tops = [main ? g.top + (s.roof === 'flat' ? .8 : 0) : 0, ...M.roofs.flatMap(r => r.heights), ...M.walls.map(w => w.y + Math.max(...w.top.map(p => p[1])))];

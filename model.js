@@ -14,7 +14,7 @@ import { buildSteel } from './steel.js';
 
 export const SLAB = 0.15;
 const SOLID = ['sheet', 'board', 'brick', 'stone', 'timber', 'acp', 'puf'];
-const THICK = { brick: .23, stone: .23, half: .23, board: .12, sheet: .08, glass: .05, jaali: .1, acp: .08, timber: .1, louvre: .08, puf: .08, pufglass: .08, mesh: .05 };
+const THICK = { brick: .23, stone: .23, half: .23, board: .12, sheet: .08, glass: .05, jaali: .1, acp: .08, timber: .1, louvre: .08, puf: .08, pufglass: .08, mesh: .05, aacpuf: .05 };
 const ring = P => P.map(([x, z]) => ({ x, y: z }));
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
