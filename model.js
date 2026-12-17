@@ -59,8 +59,8 @@ export function buildModel(s, g, site = siteLayout(s, null)) {
     const c = boxCorners(it);
     for (let i = from; i <= to; i++) {
       const L0 = levels[i]; if (!L0) continue;
-      M.stairs.push({ id: it.id, kind: it.kind, level: i, y: inside ? L0.y : it.base + i * (s.floorH || 3.3), rise: L0.h, x: it.x, z: it.z, rot: it.rot, w: it.w, d: it.d, corners: c, last: i === to });
-      if (holes[i + 1]) holes[i + 1].push(c);
+      M.stairs.push({ id: it.id, kind: it.kind, level: i, y: inside ? L0.y : it.base + i * (s.floorH || 3.3), rise: it.h || L0.h, x: it.x, z: it.z, rot: it.rot, w: it.w, d: it.d, corners: c, last: i === to });
+      if (holes[i + 1] && !(it.h && it.h < L0.h - .15)) holes[i + 1].push(c);
     }
     explicitStairRects.push({ c, from, to });
   };

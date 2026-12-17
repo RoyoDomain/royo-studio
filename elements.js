@@ -94,6 +94,8 @@ export function cleanItem(o) {
     out.w = num(o.w, .1, 80, info.w); out.d = num(o.d, .1, 80, info.d);
     if (o.type === 'stair' || o.type === 'lift') out.all = o.all !== false;
     if (o.type === 'stair' && o.kind !== 'dog' && Object.hasOwn(STAIRS, o.kind)) out.kind = o.kind;
+    // a staircase may climb its own height (to a mezzanine, loft or roof) instead of one full floor
+    if (o.type === 'stair' && parseFloat(o.h) > 0) out.h = num(o.h, .3, 30, 3);
     // an opening in the floor may be round, and may run up through every floor above
     if (o.type === 'void') { if (o.round) out.round = true; if (o.all) out.all = true; }
     if (info.furniture && Number.isFinite(parseFloat(o.h))) out.h = num(o.h, .02, 30, info.h);

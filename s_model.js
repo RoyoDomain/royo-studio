@@ -1,5 +1,6 @@
 // The 3D screen: look around, edit the building by touch, shape the steel frame, and play the build on site.
 import * as C from './core.js';
+import * as ops from './ops.js';
 import { $, $$, esc, icon, toast, chips, put, readFile, loadImage, safeName } from './ui.js';
 import { saveFile } from './platform.js';
 import { makeTouch } from './s_edit3d.js';
@@ -9,7 +10,7 @@ import { steelPanel, steelEvent } from './s_steel.js';
 import { removeFound } from './s_found.js';
 import { frameOps } from './rframe.js';
 
-const BUILD = [['look', 'View', 'eye'], ['select', 'Select', 'cursor'], ['door', 'Door', 'door'], ['window', 'Window', 'window'], ['wall', 'Wall', 'wall'], ['furn', 'Add', 'chair']];
+const BUILD = [['look', 'View', 'eye'], ['select', 'Select', 'cursor'], ['door', 'Door', 'door'], ['window', 'Window', 'window'], ['wall', 'Wall', 'wall'], ['furn', 'Add', 'chair'], ['stair', 'Stair', 'stair'], ['place', 'Front', 'compass']];
 const STEEL = [['select', 'Select', 'cursor'], ['addcol', 'Column', 'plus'], ['link', 'Connect', 'path']];
 const DOORS = ['door', 'double', 'main', 'sliding', 'shutter', 'opening', 'arch'], WINDOWS = ['window', 'win_tall', 'win_arched', 'win_ribbon', 'win_wood', 'vent'];
 const STAIRS = 'Stairs and columns';
@@ -24,6 +25,7 @@ export function modelScreen(app, root, mode = 'build') {
   root.innerHTML = `<div class="work"><div class="view docked" style="background:var(--s2)"><div id="stagebox" style="position:absolute;inset:0;touch-action:none"></div>
     <div class="over tl" style="right:66px">${steel ? '<span class="tag">Steel frame</span>' : '<div class="chips scroll" id="floors3" aria-label="Floors"></div>'}</div>
     <div class="over tr" style="top:58px">${round('reset', 'Reset the view', 'fit')}${steel ? round('walls', 'Show walls with the frame', 'wall') + round('below', 'See below ground', 'layers') + round('topview', 'Look from above', 'grid') : round('xray', 'See through the outer walls', 'eye') + round('inside', 'Look from inside', 'room') + round('night', 'Evening light', 'moon') + round('roof', 'Lift the roof off', 'layers')}${round('full', 'Larger view', 'full')}</div>
+    <div class="navpad" id="navpad" role="group" aria-label="Look around">${[['left', '⟲', 'Turn view left'], ['up', '▲', 'Look from higher'], ['right', '⟳', 'Turn view right'], ['panleft', '←', 'Slide left'], ['down', '▼', 'Look from lower'], ['panright', '→', 'Slide right'], ['in', '+', 'Zoom in'], ['panup', '↑', 'Slide up'], ['out', '−', 'Zoom out'], ['front', 'Front', 'See the front'], ['pandown', '↓', 'Slide down'], ['corner', 'Fit', 'See the whole building']].map(([k, t, l]) => `<button type="button" data-nav="${k}" aria-label="${l}" title="${l}">${t}</button>`).join('')}</div>
     <div class="strip" id="strip" hidden></div>
     <div class="strip" id="filmbar" hidden><div><span id="filmlabel"></span><button class="pill sm red" data-f="stop">${icon('stop', 16)}Stop</button></div></div>
     <div class="dock" id="dock" role="toolbar" aria-label="${steel ? 'Steel tools' : 'View and edit tools'}">${TOOLS.map(([k, l, i]) => `<button data-tool="${k}" aria-pressed="false">${icon(i, 21)}<span>${l}</span></button>`).join('')}</div>
@@ -33,7 +35,7 @@ export function modelScreen(app, root, mode = 'build') {
   let v = null, view = wanted || 'corner', level = null, filming = false, photo = null, full = false, seconds = 20, dead = false, seen = false, kept = null;
   try { v = app.viewer(); } catch (e) { box.innerHTML = `<div class="nogl"><p>3D could not start on this device.</p><p class="note">The floor plans, drawings, costs and documents still work.</p></div>`; panel.hidden = true; $$('.over,.dock', root).forEach(o => o.hidden = true); return { update() {}, destroy() { dead = true; }, header: () => ({}) }; }
   box.appendChild(app.stage);
-  const st = { tool: steel ? 'select' : 'look', sel: null, choice: { door: 'door', window: 'window', wall: 'brick', furn: 'table4' }, group: 'Seating', open: {} };
+  const st = { tool: steel ? 'select' : 'look', sel: null, choice: { door: 'door', window: 'window', wall: 'brick', furn: 'table4', stair: 'dog' }, group: 'Seating', open: {} };
   if (steel) { kept = {}; for (const k of ['structure', 'landscape', 'furniture', 'floor', 'solo', 'explode', 'roofOff', 'xray', 'photo', 'eye', 'names', 'below']) kept[k] = v.opt[k]; Object.assign(v.opt, { structure: true, landscape: false, furniture: false, floor: null, solo: false, explode: 0, roofOff: false, xray: false, photo: false, eye: null, names: false, below: false }); app.after3d(); }
   const editing = () => st.tool !== 'look';
   const opt = () => v.opt;
@@ -64,9 +66,9 @@ export function modelScreen(app, root, mode = 'build') {
   } });
   function setTool(t) {
     touch.cancel(); st.tool = t;
-    if (t === 'look' || t === 'door' || t === 'window' || t === 'wall' || t === 'furn' || t === 'addcol' || t === 'link') st.sel = null;
+    if (t === 'look' || t === 'door' || t === 'window' || t === 'wall' || t === 'furn' || t === 'stair' || t === 'place' || t === 'addcol' || t === 'link') st.sel = null;
     // walls and furniture are placed on a floor, so show one
-    if ((t === 'wall' || t === 'furn') && level == null) { const M = app.estimate().M, i = app.planState?.id === app.project.id ? app.planState.level : M.levels[0].stilt ? 1 : 0; showFloor(Math.min(i, M.levels.length - 1)); }
+    if ((t === 'wall' || t === 'furn' || t === 'stair') && level == null) { const M = app.estimate().M, i = app.planState?.id === app.project.id ? app.planState.level : M.levels[0].stilt ? 1 : 0; showFloor(Math.min(i, M.levels.length - 1)); }
     if (t === 'wall' && view !== 'top') { view = 'top'; setFloorOpts(); rebuild(true); }
     if (t !== 'look' && view === 'inside') { view = level != null ? 'floor' : 'corner'; setFloorOpts(); rebuild(true); }
     paint(); touch.mark();
@@ -83,8 +85,33 @@ export function modelScreen(app, root, mode = 'build') {
       const list = st.group === STAIRS ? ['stair', 'lift', 'ramp', 'void', 'column'].map(k => [k, C.ITEMS[k][0]]) : Object.entries(C.FURN).filter(([, f]) => f[4] === st.group).map(([k, f]) => [k, f[0]]);
       return title(`Add things · ${where}`) + chips('group', groups.map(g => [g, g]), st.group, 'scroll') + chips('furn', list, c.furn) + '<p class="note">Tap the floor to place it.</p>';
     }
+    if (t === 'stair') return title(`Staircase · ${where}`) + chips('stair', Object.entries(C.STAIRS), c.stair) + '<p class="note">Tap the floor to set a staircase. Then drag it, turn it, and set its width, length and height to climb. Tap an existing staircase to work on it.</p>';
+    if (t === 'place') return placePanel();
     if (t === 'addcol') return title('Add a steel column') + '<p class="note">Tap the floor or the roof where the new column should stand. A transfer beam is added where it is needed.</p>';
     return title('Connect two points') + '<p class="note">Dots mark the tops and feet of the columns and the ends of beams. Tap one dot, then another: a new steel member joins them. You can also tap anywhere along a column or beam.</p>';
+  }
+  // the building on its land: which way the front faces, and where it stands
+  const BEARINGS = [[0, 'North'], [90, 'East'], [180, 'South'], [270, 'West']];
+  const facing = () => { const M = app.estimate().M, [x, z] = [0, 1], a = M.frame.plot(0, 0), b = M.frame.plot(x, z); return ((app.S.north + Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI) % 360 + 360) % 360; };
+  function placePanel() {
+    if (app.S.mainOn === false) return '<div class="dm" style="font-size:19px">Front and position</div><p class="note">The main building is off. Tap a room with Select and drag it.</p>';
+    const now = facing(), near = BEARINGS.find(([b]) => Math.abs(((now - b + 540) % 360) - 180) < 1), b = (p, l) => `<button class="pill sm" data-p="${p}">${l}</button>`;
+    return `<div class="dm" style="font-size:19px">Front and position</div><p class="note">The front faces <b>${near ? near[1] : Math.round(now) + '°'}</b>.</p>
+      <div class="label">Make the front face</div><div class="row">${BEARINGS.map(([d, l]) => b('face:' + d, l)).join('')}</div>
+      <div class="label">Turn</div><div class="row">${b('turn:15', '⟲ 15°')}${b('turn:-15', '⟳ 15°')}${b('turn:90', 'Turn 90°')}</div>
+      <div class="label">Move on the plot (${app.unit() === 'ft' ? '1 ft' : '0.5 m'} a press)</div><div class="row">${b('move:-1,0', '← Left')}${b('move:1,0', 'Right →')}${b('move:0,1', '↑ Back')}${b('move:0,-1', '↓ Forward')}</div>
+      <label class="switch"><span>Keep inside the plot setbacks</span><input type="checkbox" data-keep ${app.S.keepInside ? 'checked' : ''}><i></i></label>
+      <p class="note">Left, right, back and forward are as seen facing the front of the building. Arrange the plot itself on the Site screen.</p>`;
+  }
+  function place(cmd) {
+    const [kind, val] = cmd.split(':'), s = app.S, M = app.estimate().M, F = M.frame, from = { x: F.cx, y: F.cy, rot: F.ang * 180 / Math.PI }, to = { ...from };
+    if (kind === 'face') to.rot += ((facing() - +val + 540) % 360) - 180;
+    if (kind === 'turn') to.rot += +val;
+    if (kind === 'move') { const [ax, ay] = val.split(',').map(Number), d = app.unit() === 'ft' ? .3048 : .5, a = F.plot(0, 0), p = F.plot(ax * d, -ay * d); to.x += p.x - a.x; to.y += p.y - a.y; }
+    const held = C.keepIn(s, from, to);
+    if (Math.abs(held.x - from.x) < .002 && Math.abs(held.y - from.y) < .002 && Math.abs(held.rot - from.rot) < .01) { if (Math.abs(to.rot - from.rot) > .01 || kind === 'move') toast('No room inside the setbacks. Untick "Keep inside the plot setbacks", or make the building smaller.'); return; }
+    const turn = held.rot - from.rot, dx = held.x - from.x, dy = held.y - from.y, co = Math.cos(F.ang), si = Math.sin(F.ang);
+    app.set(ops.moveMain(s, M, dx, dy, turn)); v.follow(turn, dx * co + dy * si, -(-dx * si + dy * co)); v.draw(); paint();
   }
   // footings and tie beams have their own panel wherever they are tapped
   const under = () => ['footing', 'tie'].includes(st.sel?.t);
@@ -147,6 +174,7 @@ export function modelScreen(app, root, mode = 'build') {
 
   panel.addEventListener('click', e => {
     if (editing()) {
+      const p = e.target.closest('[data-p]'); if (p) return place(p.dataset.p);
       if (forSteel() && steelEvent(app, st.sel, e, select, paint)) return;
       if (e.target.closest('[data-a=deselect]')) return select(null);
       if (insp.click(e)) return;
@@ -172,7 +200,7 @@ export function modelScreen(app, root, mode = 'build') {
     panel._h = null; cancelAnimationFrame(panel._raf); panel._raf = requestAnimationFrame(() => rebuild(k === 'explode'));
   });
   panel.addEventListener('change', async e => {
-    if (editing()) { if (forSteel() && steelEvent(app, st.sel, e, select, paint)) return; insp.change(e); return; }
+    if (e.target.matches('[data-keep]')) return app.set({ keepInside: e.target.checked }); if (editing()) { if (forSteel() && steelEvent(app, st.sel, e, select, paint)) return; insp.change(e); return; }
     if (e.target.id === 'photo') { const f = e.target.files[0]; if (!f) return; try { const url = await readFile(f); photo = await loadImage(url); app.stage.style.backgroundImage = `url("${url}")`; level = null; view = 'corner'; setFloorOpts(); opt().photo = true; rebuild(true); open.pic = true; paint(); } catch { toast('That photo could not be read. Try a JPG or PNG.'); } return; }
     const k = e.target.dataset.o; if (!k || e.target.type !== 'checkbox') return; opt()[k] = e.target.checked; rebuild(); paint();
   });
@@ -195,6 +223,8 @@ export function modelScreen(app, root, mode = 'build') {
     if (k === 'full') { full = !full; panel.hidden = full; work.style.gridTemplateColumns = full ? '1fr' : ''; work.style.gridTemplateRows = full ? '1fr' : ''; e.target.closest('button').setAttribute('aria-pressed', full); requestAnimationFrame(() => { v.resize(); look(); }); }
     paint(); touch.mark();
   });
+  const goNav = k => { if (filming) return; if (k === 'front' || k === 'corner') { view = level != null && k === 'corner' ? 'floor' : k; setFloorOpts(); rebuild(true); paint(); } else v.nav(k); };
+  $('#navpad', root).addEventListener('click', e => { const k = e.target.closest('[data-nav]')?.dataset.nav; if (k) goNav(k); });
   $('#filmbar', root).addEventListener('click', e => { if (e.target.closest('[data-f=stop]')) v.stopFilm(); });
   // a change of shape of the window needs the building framed again
   let shape = ''; const watch = new ResizeObserver(() => { const s = window.innerWidth > window.innerHeight ? 'wide' : 'tall'; if (shape && s !== shape && !filming && !photo) requestAnimationFrame(() => { v.resize(); look(); }); shape = s; });
@@ -224,6 +254,10 @@ export function modelScreen(app, root, mode = 'build') {
       return false;
     },
     key(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const arrows = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+      const pan = { a: 'panleft', d: 'panright', w: 'panup', s: 'pandown', q: 'left', e: 'right', '+': 'in', '=': 'in', '-': 'out', f: 'corner' }[e.key.toLowerCase()] || arrows && (e.shiftKey ? 'pan' + arrows : !(editing() && st.sel) && arrows);
+      if (pan) { e.preventDefault(); return goNav(pan); }
       if (!editing()) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && st.sel) { e.preventDefault(); if (st.sel.t === 'member') { const id = st.sel.id; select(null); app.set({ steel: C.steelOps.removeMember(app.S, id) }); } else if (st.sel.t === 'rlink') { const id = st.sel.id; select(null); app.set({ rframe: frameOps.removeLink(app.S, id) }); } else if (st.sel.t === 'rbeam') { const key = st.sel.key; select(null); app.set({ rframe: frameOps.removeBeam(app.S, key) }); } else if (under()) removeFound(app, st.sel, select); else insp.remove(); }
       if (e.key === 'Enter') touch.endLine();

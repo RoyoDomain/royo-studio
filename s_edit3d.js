@@ -127,6 +127,12 @@ export function makeTouch(app, host) {
       if (closing) return endLine();
       mark(); return host.repaint();
     }
+    if (tool === 'stair') {
+      if (h?.tag?.t === 'item' && s.items.find(i => i.id === h.tag.id)?.type === 'stair') return host.select(thingOf(h));
+      const L = host.needLevel(), p = v.onLevel(cx, cy, lvY(L)); if (!p) return;
+      return act(() => { const kind = host.choice(), [w, d] = C.STAIRSIZE[kind], r = ops.addItem(s, m, L, 'stair', grid(p[0]), grid(p[1]), { kind, w, d }); host.select({ t: 'item', id: r.id }, true); app.set(r.patch); host.done(); });
+    }
+    if (tool === 'place') return;
     if (tool === 'furn') {
       if (h?.tag?.t === 'item' && !app.S.items.find(i => i.id === h.tag.id)?.pts) return host.select(thingOf(h));
       const L = host.needLevel(), p = v.onLevel(cx, cy, lvY(L)); if (!p) return;
@@ -142,7 +148,7 @@ export function makeTouch(app, host) {
 
   // ---------- dragging what is selected ----------
   function canDrag(cx, cy) {
-    const sel = host.sel(); if (!sel || !['select', 'door', 'window', 'furn'].includes(host.tool())) return null;
+    const sel = host.sel(); if (!sel || !['select', 'door', 'window', 'furn', 'stair'].includes(host.tool())) return null;
     const h = pickAt(cx, cy);
     // the red marks show through roofs and canopies, so a finger on the marks takes hold as well
     if (sel.t === 'opening' && (h?.tag?.t === 'opening' && h.tag.id === sel.id || onMarks(cx, cy, sel))) return { kind: 'opening' };

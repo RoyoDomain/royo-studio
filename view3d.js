@@ -23,6 +23,8 @@ export function makeViewer(host, hooks = {}) {
   const controls = new OrbitControls(persp, renderer.domElement);
   controls.enableDamping = false; controls.maxPolarAngle = Math.PI * .495; controls.screenSpacePanning = true;
   const orthoControls = new OrbitControls(ortho, renderer.domElement); orthoControls.enabled = false;
+  // mouse on a computer: left turns, middle or right slides, wheel zooms to the pointer
+  for (const c of [controls, orthoControls]) { c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }; c.zoomToCursor = true; }
   const hemi = new THREE.HemisphereLight(0xe6f0fb, 0x9a8a76, 1.5), sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0003; sun.shadow.normalBias = .035; sun.shadow.radius = 3;
   scene.add(hemi, sun, sun.target);
@@ -800,5 +802,22 @@ export function makeViewer(host, hooks = {}) {
   }
   const lock = on_ => { controls.enabled = !on_ && camera === persp; orthoControls.enabled = !on_ && camera === ortho; };
 
-  return { pick, onLevel, onUpright, project, heading, mark, lock, get element() { return renderer.domElement; }, build, setView, snapshot, film, stopFilm: () => filmStop?.(), canRecord: () => !!videoType() && !!HTMLCanvasElement.prototype.captureStream, videoType, obj, opt, draw, get camera() { return camera; }, renderer, resize, setFov(v) { persp.fov = v; persp.updateProjectionMatrix(); draw(); }, get model() { return M; } };
+  // on-screen and keyboard view buttons
+  function nav(k) {
+    const flat = camera === ortho, ctl = flat ? orthoControls : controls, off = camera.position.clone().sub(ctl.target), sp = new THREE.Spherical().setFromVector3(off);
+    if (k === 'in' || k === 'out') { const f = k === 'in' ? .85 : 1 / .85; if (flat) { ortho.zoom /= f; ortho.updateProjectionMatrix(); } else camera.position.copy(ctl.target).addScaledVector(off, f); }
+    else if (k.startsWith('pan')) { const step = flat ? (ortho.top - ortho.bottom) / ortho.zoom * .08 : off.length() * .06, m = camera.matrix, x = new THREE.Vector3().setFromMatrixColumn(m, 0), y = new THREE.Vector3().setFromMatrixColumn(m, 1);
+      const d = { panleft: x.multiplyScalar(-step), panright: x.multiplyScalar(step), panup: y.multiplyScalar(step), pandown: y.multiplyScalar(-step) }[k]; camera.position.add(d); ctl.target.add(d); }
+    else if (!flat) { if (k === 'left') sp.theta -= Math.PI / 12; if (k === 'right') sp.theta += Math.PI / 12; if (k === 'up') sp.phi -= Math.PI / 18; if (k === 'down') sp.phi += Math.PI / 18;
+      sp.phi = Math.min(controls.maxPolarAngle, Math.max(.02, sp.phi)); camera.position.copy(ctl.target).add(off.setFromSpherical(sp)); }
+    camera.lookAt(ctl.target); ctl.update(); draw();
+  }
+  // after the building is turned or moved on its land, carry the camera the other way so the land stays still on screen
+  function follow(turnDeg, dx, dz) {
+    for (const [cam, ctl] of [[persp, controls], [ortho, orthoControls]]) {
+      for (const p of [cam.position, ctl.target]) { p.x -= dx; p.z -= dz; p.applyAxisAngle(new THREE.Vector3(0, 1, 0), -turnDeg * D2R); }
+      cam.lookAt(ctl.target); ctl.update();
+    }
+  }
+  return { nav, follow, pick, onLevel, onUpright, project, heading, mark, lock, get element() { return renderer.domElement; }, build, setView, snapshot, film, stopFilm: () => filmStop?.(), canRecord: () => !!videoType() && !!HTMLCanvasElement.prototype.captureStream, videoType, obj, opt, draw, get camera() { return camera; }, renderer, resize, setFov(v) { persp.fov = v; persp.updateProjectionMatrix(); draw(); }, get model() { return M; } };
 }

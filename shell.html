@@ -193,6 +193,10 @@ td input{width:96px!important;min-height:38px!important;border-radius:10px!impor
  .work{grid-template-columns:minmax(0,1fr) clamp(250px,32vw,360px);grid-template-rows:minmax(0,1fr);padding:0 10px 10px}
  .panel,.panel.tall{max-height:none}.panel:empty{display:flex}
 }
+.navpad{display:none;position:absolute;right:8px;bottom:84px;z-index:3;grid-template-columns:repeat(3,40px);grid-auto-rows:34px;gap:3px;padding:5px;border-radius:16px;background:color-mix(in srgb,var(--s1) 90%,transparent);border:1px solid var(--line)}
+.navpad button{background:var(--s2);border-radius:9px;font-size:14px}
+.navpad button:hover{background:var(--s3)}
+@media (any-pointer:fine){.navpad{display:grid}}
 .over{position:absolute;display:flex;gap:6px;pointer-events:none;z-index:2}
 .pad{position:absolute;left:8px;bottom:72px;z-index:4;padding:5px;border-radius:24px;background:color-mix(in srgb,var(--s1) 90%,transparent);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.28);touch-action:none;user-select:none;-webkit-user-select:none}
 .view.raised .pad{bottom:124px}.pad.far{left:auto;right:8px}
@@ -221,6 +225,7 @@ td input{width:96px!important;min-height:38px!important;border-radius:10px!impor
 .strip .pill{min-height:36px;background:transparent;border-color:color-mix(in srgb,var(--bg) 35%,transparent);color:var(--bg)}
 .strip .pill.red{background:var(--red);border-color:var(--red);color:#fff}
 @media(max-height:480px){.dock button{height:42px;min-width:46px}.dock button span{display:none}.strip{bottom:62px}}
+@media(max-width:520px){.dock{gap:1px;padding:4px}.dock button{min-width:0;flex:1 0 42px;padding:0 1px;font-size:8.5px}}
 /* floor plan editor */
 .fp{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;font-family:'Space Grotesk',sans-serif}
 .fp text{pointer-events:none}
