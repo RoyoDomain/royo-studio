@@ -24,7 +24,9 @@ export function makeViewer(host, hooks = {}) {
   controls.enableDamping = false; controls.maxPolarAngle = Math.PI * .495; controls.screenSpacePanning = true;
   const orthoControls = new OrbitControls(ortho, renderer.domElement); orthoControls.enabled = false;
   // mouse on a computer: left turns, middle or right slides, wheel zooms to the pointer
-  for (const c of [controls, orthoControls]) { c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }; c.zoomToCursor = true; }
+  // SketchUp habits: middle drag orbits, Shift slides, wheel zooms to the pointer
+  for (const c of [controls, orthoControls]) { c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }; c.zoomToCursor = true; }
+  const leftDrag = k => { for (const c of [controls, orthoControls]) c.mouseButtons.LEFT = { pan: THREE.MOUSE.PAN, zoom: THREE.MOUSE.DOLLY }[k] ?? THREE.MOUSE.ROTATE; };
   const hemi = new THREE.HemisphereLight(0xe6f0fb, 0x9a8a76, 1.5), sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0003; sun.shadow.normalBias = .035; sun.shadow.radius = 3;
   scene.add(hemi, sun, sun.target);
@@ -672,13 +674,13 @@ export function makeViewer(host, hooks = {}) {
   // A still picture with its own options. The live view is restored afterwards.
   function snapshot(view, w = 1600, h = 1000, extra = {}) {
     const keep = { cam: camera, p: persp.position.clone(), t: controls.target.clone(), pr: renderer.getPixelRatio(), opt: { ...opt }, fov: persp.fov };
-    busy = true; marks.visible = false;
+    busy = true; marks.visible = hints.visible = false;
     renderer.setPixelRatio(1); renderer.setSize(w, h, false); aspect(w / h);
     Object.assign(opt, { photo: false, landscape: true, services: false, sun: false, xray: false, names: false, night: view === 'night', structure: view === 'structure', roofOff: view === 'cut', style: 'real', floor: null, solo: false, explode: 0, clear: false, paper: null, island: false, noNorth: true }, extra);
     build(S); setView({ night: 'corner', structure: 'corner', cut: 'aerial' }[view] || view);
     const url = renderer.domElement.toDataURL(extra.clear ? 'image/png' : 'image/jpeg', .91);
     Object.assign(opt, keep.opt); delete opt.clear; delete opt.paper; delete opt.island; delete opt.noNorth; renderer.setPixelRatio(keep.pr); busy = false;
-    marks.visible = true; build(S); camera = keep.cam; controls.enabled = camera === persp; orthoControls.enabled = camera === ortho; persp.fov = keep.fov; persp.position.copy(keep.p); controls.target.copy(keep.t); controls.update(); resize();
+    marks.visible = hints.visible = true; build(S); camera = keep.cam; controls.enabled = camera === persp; orthoControls.enabled = camera === ortho; persp.fov = keep.fov; persp.position.copy(keep.p); controls.target.copy(keep.t); controls.update(); resize();
     return url;
   }
 
@@ -714,12 +716,12 @@ export function makeViewer(host, hooks = {}) {
     if (filmStop) filmStop();
     const type = record ? videoType() : null; if (record && (!type || !HTMLCanvasElement.prototype.captureStream)) throw new Error('This device cannot record video in the app.');
     const keep = { pr: renderer.getPixelRatio(), opt: { ...opt }, p: persp.position.clone(), t: controls.target.clone() };
-    Object.assign(opt, { photo: false, landscape: true, names: false, structure: false, xray: false, roofOff: false, floor: null, solo: false, explode: 0, style: 'real', services: false }); marks.visible = false;
+    Object.assign(opt, { photo: false, landscape: true, names: false, structure: false, xray: false, roofOff: false, floor: null, solo: false, explode: 0, style: 'real', services: false }); marks.visible = hints.visible = false;
     let canvas = null, ctx = null, rec = null, chunks = [];
     if (record) { busy = true; renderer.setPixelRatio(1); renderer.setSize(width, height, false); aspect(width / height); canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; ctx = canvas.getContext('2d'); }
     build(S); setView('corner'); controls.enabled = false;
     const tl = timeline(), c = controls.target.clone(), off = persp.position.clone().sub(c), radius = Math.hypot(off.x, off.z), a0 = Math.atan2(off.x, off.z), y0 = off.y;
-    const restore = () => { filmStop = null; marks.visible = true; for (const g of layers.values()) { g.visible = true; g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } Object.assign(opt, keep.opt); renderer.setPixelRatio(keep.pr); busy = false; controls.enabled = true; build(S); persp.position.copy(keep.p); controls.target.copy(keep.t); controls.update(); resize(); };
+    const restore = () => { filmStop = null; marks.visible = hints.visible = true; for (const g of layers.values()) { g.visible = true; g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } Object.assign(opt, keep.opt); renderer.setPixelRatio(keep.pr); busy = false; controls.enabled = true; build(S); persp.position.copy(keep.p); controls.target.copy(keep.t); controls.update(); resize(); };
     let last = ORDER[0][1];
     const frame = t => {
       const p = Math.min(1, t / (seconds * .78)), now = progress(p, tl), label = now || (p >= .999 ? 'Completed' : last); last = label;
@@ -783,9 +785,12 @@ export function makeViewer(host, hooks = {}) {
   function project(x, y, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, y + P, z).project(camera); return v.z > 1 ? null : [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }
   // the building direction that looks most like "away from me" on the screen
   function heading() { const f = new THREE.Vector3(); camera.getWorldDirection(f); if (Math.hypot(f.x, f.z) < .2) f.set(0, 1, 0).applyQuaternion(camera.quaternion); return Math.abs(f.x) > Math.abs(f.z) ? [Math.sign(f.x), 0] : [0, Math.sign(f.z) || -1]; }
-  function mark(list) {
+  const hints = new THREE.Group(); hints.renderOrder = 1000; scene.add(hints); // what is under the mouse
+  const mark = list => paintMarks(marks, list, 0xd71921);
+  const hint = (list, colour = 0x2f86e0) => paintMarks(hints, list, colour);
+  function paintMarks(marks, list, colour) {
     for (const o of [...marks.children]) { o.geometry.dispose(); marks.remove(o); }
-    const red = new THREE.MeshBasicMaterial({ color: 0xd71921, depthTest: false, transparent: true }), soft = new THREE.MeshBasicMaterial({ color: 0xd71921, depthTest: false, transparent: true, opacity: .22, depthWrite: false });
+    const red = new THREE.MeshBasicMaterial({ color: colour, depthTest: false, transparent: true }), soft = new THREE.MeshBasicMaterial({ color: colour, depthTest: false, transparent: true, opacity: .22, depthWrite: false });
     const put = (geo, m) => { const o = new THREE.Mesh(geo, m); o.renderOrder = 999; marks.add(o); return o; };
     const rodTo = (a, b, r) => { const A = new THREE.Vector3(a[0], a[1] + P, a[2]), B = new THREE.Vector3(b[0], b[1] + P, b[2]), len = A.distanceTo(B); if (len < .01) return; const o = put(new THREE.CylinderGeometry(r, r, len, 6), red); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); };
     for (const q of list || []) {
@@ -819,5 +824,5 @@ export function makeViewer(host, hooks = {}) {
       cam.lookAt(ctl.target); ctl.update();
     }
   }
-  return { nav, follow, pick, onLevel, onUpright, project, heading, mark, lock, get element() { return renderer.domElement; }, build, setView, snapshot, film, stopFilm: () => filmStop?.(), canRecord: () => !!videoType() && !!HTMLCanvasElement.prototype.captureStream, videoType, obj, opt, draw, get camera() { return camera; }, renderer, resize, setFov(v) { persp.fov = v; persp.updateProjectionMatrix(); draw(); }, get model() { return M; } };
+  return { nav, follow, hint, leftDrag, pick, onLevel, onUpright, project, heading, mark, lock, get element() { return renderer.domElement; }, build, setView, snapshot, film, stopFilm: () => filmStop?.(), canRecord: () => !!videoType() && !!HTMLCanvasElement.prototype.captureStream, videoType, obj, opt, draw, get camera() { return camera; }, renderer, resize, setFov(v) { persp.fov = v; persp.updateProjectionMatrix(); draw(); }, get model() { return M; } };
 }

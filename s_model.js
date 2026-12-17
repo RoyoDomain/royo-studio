@@ -10,7 +10,7 @@ import { steelPanel, steelEvent } from './s_steel.js';
 import { removeFound } from './s_found.js';
 import { frameOps } from './rframe.js';
 
-const BUILD = [['look', 'View', 'eye'], ['select', 'Select', 'cursor'], ['door', 'Door', 'door'], ['window', 'Window', 'window'], ['wall', 'Wall', 'wall'], ['furn', 'Add', 'chair'], ['stair', 'Stair', 'stair'], ['place', 'Front', 'compass']];
+const BUILD = [['look', 'View', 'eye'], ['select', 'Select', 'cursor'], ['pull', 'Pull', 'open'], ['tape', 'Tape', 'rail'], ['door', 'Door', 'door'], ['window', 'Window', 'window'], ['wall', 'Wall', 'wall'], ['rect', 'Box', 'grid'], ['furn', 'Add', 'chair'], ['stair', 'Stair', 'stair'], ['place', 'Front', 'compass']];
 const STEEL = [['select', 'Select', 'cursor'], ['addcol', 'Column', 'plus'], ['link', 'Connect', 'path']];
 const DOORS = ['door', 'double', 'main', 'sliding', 'shutter', 'opening', 'arch'], WINDOWS = ['window', 'win_tall', 'win_arched', 'win_ribbon', 'win_wood', 'vent'];
 const STAIRS = 'Stairs and columns';
@@ -60,16 +60,35 @@ export function modelScreen(app, root, mode = 'build') {
   const touch = makeTouch(app, { v, box, mode, active: () => editing() && !filming, tool: () => st.tool, level: () => level, sel: () => st.sel, select,
     choice: () => st.choice[st.tool], needLevel: () => level ?? 0, repaint: () => paint(), done: () => { st.tool = 'select'; paint(); } });
   const insp = makeInspector(app, { sel: () => st.sel, select, level: () => st.sel?.level ?? level ?? 0, panel: () => panel, goLevel: i => { showFloor(i); paint(); } });
+  // ---------- right-click menu (mouse only; a right drag still slides the view) ----------
+  let menu = null, rdown = null;
+  const closeMenu = () => { menu?.remove(); menu = null; };
+  function openMenu(x, y) {
+    closeMenu();
+    if (!steel && !['select', 'look'].includes(st.tool)) setTool('select');
+    if (!steel) { if (st.tool === 'look') setTool('select'); touch.tapAt(x, y); }
+    const has = a => !!panel.querySelector(`[data-a="${a}"]`);
+    const list = [has('dup') && ['Copy', () => insp.action('dup')], st.sel && ['room', 'item'].includes(st.sel.t) && ['Turn 15°', () => insp.action('r15')], has('del') && ['Erase', () => insp.remove()],
+      !steel && ['Push or pull', () => setTool('pull')], !steel && ['Tape measure', () => setTool('tape')], ['Fit the view', () => goNav('corner')]].filter(Boolean);
+    menu = document.createElement('div'); menu.className = 'ctx';
+    for (const [name, run] of list) { const q = document.createElement('button'); q.textContent = name; q.onclick = () => { closeMenu(); run(); }; menu.append(q); }
+    document.body.append(menu);
+    menu.style.left = Math.min(x, innerWidth - menu.offsetWidth - 6) + 'px'; menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 6) + 'px';
+  }
+  box.addEventListener('pointerdown', e => { closeMenu(); rdown = e.pointerType === 'mouse' && e.button === 2 ? [e.clientX, e.clientY] : null; }, true);
+  box.addEventListener('pointerup', e => { if (rdown && e.button === 2 && Math.hypot(e.clientX - rdown[0], e.clientY - rdown[1]) < 5 && !filming) openMenu(e.clientX, e.clientY); rdown = null; }, true);
+  box.addEventListener('contextmenu', e => e.preventDefault());
   const pad = movePad($('.view', root), { unit: app.unit, move: (ax, ay, d, first) => {
     const [fx, fz] = v.heading();
     return insp.move(ax, ay, d, first, { right: [-fz, fx], up: [fx, fz], tall: st.sel?.t === 'opening' });
   } });
   function setTool(t) {
     touch.cancel(); st.tool = t;
-    if (t === 'look' || t === 'door' || t === 'window' || t === 'wall' || t === 'furn' || t === 'stair' || t === 'place' || t === 'addcol' || t === 'link') st.sel = null;
+    if (t === 'look' || t === 'door' || t === 'window' || t === 'wall' || t === 'rect' || t === 'furn' || t === 'stair' || t === 'place' || t === 'pull' || t === 'tape' || t === 'addcol' || t === 'link') st.sel = null;
     // walls and furniture are placed on a floor, so show one
-    if ((t === 'wall' || t === 'furn' || t === 'stair') && level == null) { const M = app.estimate().M, i = app.planState?.id === app.project.id ? app.planState.level : M.levels[0].stilt ? 1 : 0; showFloor(Math.min(i, M.levels.length - 1)); }
-    if (t === 'wall' && view !== 'top') { view = 'top'; setFloorOpts(); rebuild(true); }
+    if ((t === 'wall' || t === 'rect' || t === 'furn' || t === 'stair') && level == null) { const M = app.estimate().M, i = app.planState?.id === app.project.id ? app.planState.level : M.levels[0].stilt ? 1 : 0; showFloor(Math.min(i, M.levels.length - 1)); }
+    if ((t === 'wall' || t === 'rect') && view !== 'top') { view = 'top'; setFloorOpts(); rebuild(true); }
+    v.leftDrag('orbit');
     if (t !== 'look' && view === 'inside') { view = level != null ? 'floor' : 'corner'; setFloorOpts(); rebuild(true); }
     paint(); touch.mark();
   }
@@ -79,6 +98,7 @@ export function modelScreen(app, root, mode = 'build') {
     if (t === 'select') return `${title('Select and move')}<p class="note">Tap a door, window, ventilator, wall, room, stair or piece of furniture. Drag it, or use the arrows. ${where}.</p><p class="note">To reach inner walls, pick a floor above the model or switch on the eye button.</p>`;
     if (t === 'door') return title('Add a door') + chips('door', DOORS.map(k => [k, C.OPENINGS[k][0]]), c.door) + '<p class="note">Tap any wall to put it there.</p>';
     if (t === 'window') return title('Add a window or ventilator') + chips('window', WINDOWS.map(k => [k, C.OPENINGS[k][0]]), c.window) + '<p class="note">Tap any wall. Then set its size and sill height, or drag it into place.</p>';
+    if (t === 'rect') return title(`Box of walls · ${where}`) + chips('wall', Object.entries(C.WALLMATS), c.wall) + '<p class="note">Tap one corner, then the opposite corner: four walls stand up at once. Or after the first corner type width x depth, such as 12x10, and press Enter.</p>';
     if (t === 'wall') return title(`Draw walls · ${where}`) + chips('wall', Object.entries(C.WALLMATS), c.wall) + '<p class="note">Tap point after point on the floor. Each stretch is saved and stands up at once.</p>';
     if (t === 'furn') {
       const groups = [...new Set(Object.values(C.FURN).map(f => f[4])), STAIRS];
@@ -87,6 +107,8 @@ export function modelScreen(app, root, mode = 'build') {
     }
     if (t === 'stair') return title(`Staircase · ${where}`) + chips('stair', Object.entries(C.STAIRS), c.stair) + '<p class="note">Tap the floor to set a staircase. Then drag it, turn it, and set its width, length and height to climb. Tap an existing staircase to work on it.</p>';
     if (t === 'place') return placePanel();
+    if (t === 'pull') return title('Push or pull') + '<p class="note">Drag a wall of the main building in or out. The opposite wall stays where it is; steel, roof and costs follow. Drag the roof up or down to change the eave height.</p><p class="note">Or tap a wall, type the distance and press Enter. A minus value pushes in.</p>';
+    if (t === 'tape') return title('Tape measure') + '<p class="note">Tap one point, then another. It catches corners (green) and middles (blue).</p>';
     if (t === 'addcol') return title('Add a steel column') + '<p class="note">Tap the floor or the roof where the new column should stand. A transfer beam is added where it is needed.</p>';
     return title('Connect two points') + '<p class="note">Dots mark the tops and feet of the columns and the ends of beams. Tap one dot, then another: a new steel member joins them. You can also tap anywhere along a column or beam.</p>';
   }
@@ -125,7 +147,7 @@ export function modelScreen(app, root, mode = 'build') {
   function paintChrome() {
     $$('#dock [data-tool]', root).forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === st.tool));
     const el = $('#strip', root), n = touch.points;
-    const hint = filming ? '' : st.tool === 'wall' ? (n ? n === 1 ? 'Tap the next point' : `${n} points · saved` : 'Tap where the wall starts') : st.tool === 'door' || st.tool === 'window' ? (st.sel ? '' : 'Tap a wall') : st.tool === 'link' ? (touch.linking ? 'Tap the second point' : 'Tap the first point') : st.tool === 'addcol' ? 'Tap to stand a column' : '';
+    const hint = filming ? '' : st.tool === 'wall' ? (n ? n === 1 ? 'Tap the next point' : `${n} points · saved` : 'Tap where the wall starts') : st.tool === 'rect' ? 'Tap two opposite corners' : st.tool === 'door' || st.tool === 'window' ? (st.sel ? '' : 'Tap a wall') : st.tool === 'link' ? (touch.linking ? 'Tap the second point' : 'Tap the first point') : st.tool === 'addcol' ? 'Tap to stand a column' : '';
     el.hidden = !hint; $('.view', root).classList.toggle('raised', !!hint);
     put(el, hint ? `<div><span>${hint}</span>${n ? `<button class="pill sm" data-s="back" aria-label="Remove the last point">${icon('undo', 16)}</button><button class="pill sm red" data-s="finish">Finish</button>` : ''}<button class="pill sm" data-s="done">Done</button></div>` : '');
     const name = editing() && !filming && st.sel && insp.padName(); if (name) pad.show(name); else pad.hide();
@@ -141,7 +163,7 @@ export function modelScreen(app, root, mode = 'build') {
     const range = (k, label, min, max, step, val, shown) => `<label><span class="fieldlabel">${label}: <b id="r_${k}">${shown}</b></span><input type="range" id="o_${k}" data-o="${k}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
     put(panel, `${level != null ? `<p class="note"><b>${esc(M.levels[Math.min(level, M.levels.length - 1)].name)}</b>${view === 'inside' ? ', seen from inside.' : ' shown on its own and cut open at 1.5 m. Pinch to zoom, drag to turn.'}</p>` : ''}
       <div class="chips scroll" data-chips="view">${(level != null ? [['floor', 'Floor'], ['top', 'Top'], ['axo', 'Axon'], ['inside', 'Inside']] : VIEWS.filter(([k]) => k !== 'around' || app.S.surround.list.length)).map(([k, l]) => `<button class="chip" data-v="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>
-      <div class="label">Look</div>${chips('style', [['real', 'Materials'], ['white', 'White model'], ['lines', 'Line drawing']], o.style)}
+      <p class="note keys">Keys: Space select · P pull · T tape · L wall · R box of walls · Ctrl+C copy · D door · N window · M move · Q turn · E erase · O orbit · H pan · Z zoom · Shift+Z fit. Middle drag orbits, with Shift it slides.</p><div class="label">Look</div>${chips('style', [['real', 'Materials'], ['white', 'White model'], ['lines', 'Line drawing']], o.style)}
       <div class="grid2">${sw('names', 'Room names')}${sw('furniture', 'Furniture')}${level == null ? sw('landscape', 'Landscape and surroundings') : ''}${sw('services', 'Lights, fans and services')}${sw('structure', 'Steel frame only')}</div>
       <details class="fold" data-fold="film" ${open.film ? 'open' : ''}><summary>Building video</summary><div class="in"><p class="note">The building goes up in site order: foundations, steel columns and beams, floors, roof, walls, openings, fittings, landscape.</p>${chips('seconds', [[12, '12 s'], [20, '20 s'], [35, '35 s']], seconds)}<div class="row"><button class="pill solid sm" data-a="play">${icon('play', 18)}Play</button><button class="pill red sm" data-a="record" ${v.canRecord() ? '' : 'disabled'}>${icon('record', 18)}Record and save</button></div>${v.canRecord() ? '' : '<p class="note">This device can play the sequence but cannot record it. Use the screen recorder while it plays.</p>'}</div></details>
       <details class="fold" data-fold="light" ${open.light ? 'open' : ''}><summary>Sun and floors</summary><div class="in">${sw('sun', 'Real sun position for this site')}${o.sun ? range('month', 'Month', 1, 12, 1, o.month, MONTHS[o.month - 1]) + range('hour', 'Time', 6, 18.5, .5, o.hour, clock(o.hour)) : ''}${M.levels.length > 1 && level == null ? range('explode', 'Pull the floors apart', 0, 1, .05, o.explode, Math.round(o.explode * 100) + '%') : ''}</div></details>
@@ -244,7 +266,7 @@ export function modelScreen(app, root, mode = 'build') {
       if (first || !seen || ask) { look(); seen = true; } else v.draw();
       touch.mark();
     },
-    destroy() { dead = true; watch.disconnect(); stopFilm(); touch.destroy(); pad.destroy(); app.stage.style.backgroundImage = ''; if (photo) { opt().photo = false; v.setFov(36); app.after3d(); } if (kept) { Object.assign(opt(), kept); app.after3d(); } app.park(); },
+    destroy() { dead = true; closeMenu(); watch.disconnect(); stopFilm(); touch.destroy(); pad.destroy(); app.stage.style.backgroundImage = ''; if (photo) { opt().photo = false; v.setFov(36); app.after3d(); } if (kept) { Object.assign(opt(), kept); app.after3d(); } app.park(); },
     back() {
       if (filming) { v.stopFilm(); return true; }
       if (touch.points) { touch.endLine(); return true; }
@@ -254,13 +276,23 @@ export function modelScreen(app, root, mode = 'build') {
       return false;
     },
     key(e) {
+      if ((e.ctrlKey || e.metaKey) && ['c', 'd'].includes(e.key.toLowerCase()) && st.sel && !String(getSelection())) { e.preventDefault(); return void insp.action('dup'); }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const arrows = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-      const pan = { a: 'panleft', d: 'panright', w: 'panup', s: 'pandown', q: 'left', e: 'right', '+': 'in', '=': 'in', '-': 'out', f: 'corner' }[e.key.toLowerCase()] || arrows && (e.shiftKey ? 'pan' + arrows : !(editing() && st.sel) && arrows);
+      if (!filming && touch.sketch.typeKey(e)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z') { e.preventDefault(); if (e.shiftKey) return goNav('corner'); setTool('look'); return v.leftDrag('zoom'); }
+      if (k === 'o' || k === 'h') { e.preventDefault(); setTool('look'); return v.leftDrag(k === 'h' ? 'pan' : 'orbit'); }
+      const tool = !steel && { ' ': 'select', m: 'select', p: 'pull', t: 'tape', l: 'wall', r: 'rect', d: 'door', n: 'window' }[k];
+      if (tool) { e.preventDefault(); return setTool(tool); }
+      if (k === 'q' && st.sel) { e.preventDefault(); return void insp.action('r15'); }
+      if (k === 'e' && st.sel) { e.preventDefault(); return void insp.remove(); }
+      const pan = { '+': 'in', '=': 'in', '-': 'out' }[k] || arrows && (e.shiftKey ? 'pan' + arrows : !(editing() && st.sel) && arrows);
       if (pan) { e.preventDefault(); return goNav(pan); }
       if (!editing()) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && st.sel) { e.preventDefault(); if (st.sel.t === 'member') { const id = st.sel.id; select(null); app.set({ steel: C.steelOps.removeMember(app.S, id) }); } else if (st.sel.t === 'rlink') { const id = st.sel.id; select(null); app.set({ rframe: frameOps.removeLink(app.S, id) }); } else if (st.sel.t === 'rbeam') { const key = st.sel.key; select(null); app.set({ rframe: frameOps.removeBeam(app.S, key) }); } else if (under()) removeFound(app, st.sel, select); else insp.remove(); }
       if (e.key === 'Enter') touch.endLine();
+      if (e.key === 'Escape') { closeMenu(); setTool('look'); }
       const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
       if (way && st.sel) { e.preventDefault(); const [fx, fz] = v.heading(); insp.move(...way, app.unit() === 'ft' ? .0254 : .025, true, { right: [-fz, fx], up: [fx, fz], tall: st.sel.t === 'opening' }); }
     },

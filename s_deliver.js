@@ -1,4 +1,6 @@
 // Everything the client and the site team receive: the pack, drawings, boards, costs and options.
+import { toIFC } from './ifc.js';
+import { toSchedules } from './schedules.js';
 import * as C from './core.js';
 import { toSVG } from './cad.js';
 import { $, $$, esc, icon, toast, sheet, ask, put, later, paperView, working, safeName } from './ui.js';
@@ -39,7 +41,7 @@ export function deliverScreen(app, root) {
     } catch (e) { console.error(e); toast('That could not be sent. Try again.'); }
     finally { app.after3d(); w.done(); }
   }
-  const folderFor = k => k === 'dxf' ? 'cad' : /^(boq|bom|sched)/.test(k) ? 'estimates' : ['portfolio', 'drawings', 'boards', 'obj'].includes(k) ? 'design' : 'documents';
+  const folderFor = k => k === 'dxf' || k === 'ifc' || k === 'sched' ? 'cad' : /^(boq|bom|sched)/.test(k) ? 'estimates' : ['portfolio', 'drawings', 'boards', 'obj'].includes(k) ? 'design' : 'documents';
 
   // ---------- files ----------
   const FILES = () => {
@@ -49,6 +51,8 @@ export function deliverScreen(app, root) {
       ['boards', 'Presentation boards', 'Three sharp PDF pages that stay clear when zoomed', `${n}_Boards.pdf`, w => P().boardsPdf(null, t => w.step(t))],
       ['drawings', 'All drawings', 'Title-blocked sheets in one PDF', `${n}_Drawings.pdf`, () => P().drawingsPdf()],
       ['dxf', 'CAD drawings', 'DXF with layers, for AutoCAD and similar', `${n}_CAD.dxf`, () => P().dxfAll()],
+      ['sched', 'Schedules', 'Doors, windows, rooms and steel pieces, counted', `${n}_schedules.csv`, () => toSchedules(app.S, app.estimate().M, app.unit())],
+      ['ifc', 'BIM model (IFC)', 'Walls, floors, steel, roof, doors, windows, stairs and rooms, for Revit and other BIM tools', `${n}.ifc`, () => { const e = app.estimate(); return toIFC(app.S, e.M, e.g); }],
       ...[['boq', 'Bill of quantities', 'with live formulas', 'BOQ', '03_BOQ', () => P().boqXlsx()], ['bom', 'Bill of materials', 'materials with wastage, and the steel list', 'BOM', '04_BOM', () => P().bomXlsx()], ['sched', 'Schedules', 'doors and windows, rooms, areas, programme', 'Schedules', '05_Schedules', () => P().schedulesXlsx()]].flatMap(([k, title, about, file, report, excel]) => [
         [k, `${title} · Excel`, `Excel, ${about}`, `${n}_${file}.xlsx`, excel],
         [k + 'pdf', `${title} · PDF`, 'Laid out for printing and sending', `${n}_${file}.pdf`, () => P().reports.find(r => r.file === report).pdf()]]),

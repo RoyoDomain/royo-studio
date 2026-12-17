@@ -3,6 +3,7 @@ import * as C from './core.js';
 import * as ops from './ops.js';
 import { frameOps } from './rframe.js';
 import { toast } from './ui.js';
+import { makeSketch } from './s_sketch.js';
 
 const D2R = Math.PI / 180;
 const STEELTAGS = ['column', 'bay', 'member', 'steel', 'rbeam', 'rlink', 'rframe'];
@@ -57,6 +58,13 @@ export function makeTouch(app, host) {
     if (!lineId) { const r = ops.addLine(s, m, L, 'wall', line, { mat: c, w: { brick: .23, stone: .23, half: .23 }[c] || .12 }); lineId = r.id; app.set(r.patch); }
     else app.set({ items: s.items.map(i => i.id !== lineId ? i : { ...i, pts: line.map(([x, z]) => { const q = m.frame.plot(x, z); return { x: Math.round(q.x * 1000) / 1000, y: Math.round(q.y * 1000) / 1000 }; }) }) });
   }
+  let corner = null;
+  function boxWalls(a, b) {
+    corner = null;
+    if (Math.abs(b[0] - a[0]) < .3 || Math.abs(b[1] - a[1]) < .3) return toast('Make the box a little bigger.');
+    act(() => { line = [a, [b[0], a[1]], b, [a[0], b[1]], a]; lineId = null; saveLine(host.needLevel()); line = []; lineId = null; });
+    mark(); host.repaint();
+  }
   function sync() {
     if (!lineId) return;
     const it = app.S.items.find(i => i.id === lineId);
@@ -89,6 +97,10 @@ export function makeTouch(app, host) {
     return STEELTAGS.includes(t.t) ? p : null;
   }
   const onMain = ([x, , z]) => M().main && Math.abs(x) <= app.S.W / 2 + .2 && z >= -app.S.L / 2 - .2 && z <= app.S.L / 2 + app.S.canopy + .2;
+
+  const sketch = makeSketch(app, { v, box, host, M, thingOf, marksFor: s => marksFor(s), pickAt: (x, y) => pickAt(x, y), grid,
+    wall: { last: () => line[line.length - 1], corner: () => corner,
+      box(w, h, aim) { if (!corner) return false; const a = corner, sx = aim && aim[0] < a[0] ? -1 : 1, sz = aim && aim[1] < a[1] ? -1 : 1; boxWalls(a, [a[0] + w * sx, a[1] + h * sz]); return true; }, level: () => host.needLevel(), add(q) { line.push(q); act(() => saveLine(host.needLevel())); mark(); host.repaint(); }, snap: (x, y) => snapFloor(x, y, host.needLevel()) } });
 
   // ---------- a tap ----------
   function tap(cx, cy) {
@@ -133,6 +145,9 @@ export function makeTouch(app, host) {
       return act(() => { const kind = host.choice(), [w, d] = C.STAIRSIZE[kind], r = ops.addItem(s, m, L, 'stair', grid(p[0]), grid(p[1]), { kind, w, d }); host.select({ t: 'item', id: r.id }, true); app.set(r.patch); host.done(); });
     }
     if (tool === 'place') return;
+    if (tool === 'rect') { const q = snapFloor(cx, cy, host.needLevel()); if (!q) return; if (corner) return boxWalls(corner, q); corner = q; return mark(); }
+    if (tool === 'tape') return sketch.tapeTap(cx, cy);
+    if (tool === 'pull') return sketch.pullTap(cx, cy);
     if (tool === 'furn') {
       if (h?.tag?.t === 'item' && !app.S.items.find(i => i.id === h.tag.id)?.pts) return host.select(thingOf(h));
       const L = host.needLevel(), p = v.onLevel(cx, cy, lvY(L)); if (!p) return;
@@ -148,7 +163,7 @@ export function makeTouch(app, host) {
 
   // ---------- dragging what is selected ----------
   function canDrag(cx, cy) {
-    const sel = host.sel(); if (!sel || !['select', 'door', 'window', 'furn', 'stair'].includes(host.tool())) return null;
+    const sel = host.sel(); if (!sel || !['select', 'move', 'door', 'window', 'furn', 'stair'].includes(host.tool())) return null;
     const h = pickAt(cx, cy);
     // the red marks show through roofs and canopies, so a finger on the marks takes hold as well
     if (sel.t === 'opening' && (h?.tag?.t === 'opening' && h.tag.id === sel.id || onMarks(cx, cy, sel))) return { kind: 'opening' };
@@ -243,6 +258,7 @@ export function makeTouch(app, host) {
     if (line.length) { const y = lvY(host.level() ?? 0) + .08; if (line.length > 1) list.push({ line: line.map(([x, z]) => [x, y, z]), r: .05 }); for (const [x, z] of line) list.push({ dot: [x, y, z], size: .14 }); }
     if (host.mode === 'steel' && host.tool() === 'link') for (const p of joints().slice(0, 400)) list.push({ dot: p, size: .11 });
     if (first) list.push({ dot: first, size: .3 });
+    if (corner && host.tool() === 'rect') list.push({ dot: [corner[0], lvY(host.level() ?? 0) + .08, corner[1]], size: .14 });
     v.mark(list);
   }
 
@@ -253,27 +269,30 @@ export function makeTouch(app, host) {
     if (!host.active() || e.button > 0) return;
     if (pointers > 1) { release(); mark(); return; }
     down = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false, drag: null };
-    const d = canDrag(e.clientX, e.clientY);
+    const d = host.tool() === 'pull' ? sketch.pullStart(e.clientX, e.clientY) : canDrag(e.clientX, e.clientY);
+    sketch.clearHover();
     if (d) { down.drag = { ...d, x0: e.clientX, y0: e.clientY }; v.lock(true); try { e.target.setPointerCapture(e.pointerId); } catch {} }
   }, true);
   box.addEventListener('pointermove', e => {
     if (!down || down.id !== e.pointerId) return;
     if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 9) return;
-    down.moved = true; if (down.drag) preview(down.drag, e.clientX, e.clientY);
+    down.moved = true; if (down.drag) down.drag.kind === 'pull' ? sketch.pullMove(down.drag, e.clientX, e.clientY) : preview(down.drag, e.clientX, e.clientY);
   }, true);
   const up = e => {
     pointers = Math.max(0, pointers - 1);
     if (!down || down.id !== e.pointerId) return;
     const d = down; release();
     if (e.type === 'pointercancel') return mark();
-    if (d.drag && d.moved) drop(d.drag); else if (!d.moved) tap(d.x, d.y);
+    if (d.drag && d.moved) d.drag.kind === 'pull' ? sketch.pullDrop(d.drag) : drop(d.drag); else if (!d.moved) tap(d.x, d.y);
   };
+  box.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons && !down) sketch.hover(e.clientX, e.clientY); });
+  box.addEventListener('pointerleave', () => sketch.clearHover());
   box.addEventListener('pointerup', up, true); box.addEventListener('pointercancel', up, true);
 
   return {
-    mark: () => { sync(); mark(); }, endLine, backPoint,
+    mark: () => { sync(); mark(); sketch.refresh(); }, endLine, backPoint, sketch,
     get points() { return line.length; }, get linking() { return !!first; },
-    cancel() { line = []; lineId = null; first = null; release(); },
-    destroy() { release(); v.lock(false); v.mark([]); },
+    tapAt: (x, y) => tap(x, y), cancel() { line = []; lineId = null; first = null; corner = null; release(); sketch.reset(); },
+    destroy() { release(); sketch.reset(); sketch.destroy(); v.lock(false); v.mark([]); },
   };
 }

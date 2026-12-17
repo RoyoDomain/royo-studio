@@ -28,7 +28,7 @@ async function saveNative(filename, blob, onStep) {
   return { ok: true, msg: `Saved to ${where}`, token };
 }
 
-const MIME = { pdf: 'application/pdf', zip: 'application/zip', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', dxf: 'application/dxf', obj: 'text/plain', jpg: 'image/jpeg', png: 'image/png', json: 'application/json', mp4: 'video/mp4', webm: 'video/webm', csv: 'text/csv', txt: 'text/plain' };
+const MIME = { pdf: 'application/pdf', zip: 'application/zip', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', dxf: 'application/dxf', ifc: 'application/x-step', obj: 'text/plain', jpg: 'image/jpeg', png: 'image/png', json: 'application/json', mp4: 'video/mp4', webm: 'video/webm', csv: 'text/csv', txt: 'text/plain' };
 export async function saveFile(filename, data, onStep) {
   const type = MIME[filename.split('.').pop().toLowerCase()] || 'application/octet-stream';
   const blob = data instanceof Blob ? data : new Blob([data], { type });

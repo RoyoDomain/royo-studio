@@ -1,4 +1,5 @@
 // The project pack: every document of a project, one by one, plus a single combined portfolio.
+import { toIFC } from './ifc.js';
 import { USES, FLOORS, WALLS, ROOFS, ROOF_SHAPES, RATE_LABELS, OPTS, SQFT, checks, inr, lakh, floorsText, plotPoly, vastu, SOURCES, DIRNAME } from './core.js';
 import { PdfPage, pdfFile, textWidth, toDXF, Drawing } from './cad.js';
 import { sheetList, openingMarks, makeFmt } from './drawings.js';
@@ -419,7 +420,7 @@ export function makePack(ctx0) {
     for (const v of V) add(`05_3D/Pictures/${v.name}.jpg`, v.jpeg.data);
     tick('Drawings'); await ready();
     for (const q of sheets()) { const file = `${q.code}_${safe(q.name)}`; add(`03_Drawings/${file}.pdf`, pdfFile([sheetPage(ctx, q.D, q.code, q.name)])); add(`04_CAD/${file}.dxf`, toDXF(q.D)); await new Promise(r => setTimeout(r)); }
-    add('03_Drawings/All_drawings.pdf', await drawingsPdf()); add('04_CAD/All_sheets.dxf', dxfAll());
+    add('03_Drawings/All_drawings.pdf', await drawingsPdf()); add('04_CAD/All_sheets.dxf', dxfAll()); add(`04_CAD/${name}.ifc`, toIFC(s, M, e.g));
     tick('3D model'); viewer.build(s); add(`05_3D/${name}.obj`, viewer.obj());
     tick('Excel files'); add('06_Excel/BOQ.xlsx', await boqXlsx()); add('06_Excel/BOM.xlsx', await bomXlsx()); add('06_Excel/Schedules.xlsx', await schedulesXlsx());
     tick('Reports'); for (const [file, make] of REPORTS) add(`07_Reports/${file}.pdf`, await reportPdf(make));
