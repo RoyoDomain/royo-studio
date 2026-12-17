@@ -141,7 +141,7 @@ export function buildModel(s, g, site = siteLayout(s, null)) {
   const blocks = pl.blocks.map(k => {
     const b = k.b, level = Math.min(b.level || 0, levels.length - 1), inside = k.inside && level < nMain, lv = levels[level];
     const c = labelPoint(ring(k.pts)), up = inside ? 0 : raiseAt(M.platforms, c.x, c.y);
-    const y = inside ? lv.y : (k.base || 0) + up + (b.fl ?? .45) - s.plinth + level * (s.floorH || 3.3);
+    const y = inside ? lv.y : (k.base || 0) + up + (b.lift || 0) + (b.fl ?? .45) - s.plinth + level * (s.floorH || 3.3);
     return { k, b, level, inside, lv, y, up, pts: k.pts };
   });
   const roofed = roomRoofs(s, frame, blocks.filter(q => !q.inside).map(q => ({ b: q.b, pts: q.pts, y: q.y, level: q.level, covered: covered(q.k) })), s.plinth);
@@ -149,7 +149,7 @@ export function buildModel(s, g, site = siteLayout(s, null)) {
   const sideTasks = [];
   for (const q of blocks) {
     const { k, b, level, inside, lv, pts } = q, c = centreOf(pts);
-    const base0 = inside ? 0 : (k.base || 0) + q.up, isCovered = !inside && covered(k), plane = roofed.planes.get(b.id);
+    const base0 = inside ? 0 : (k.base || 0) + q.up + (b.lift || 0), isCovered = !inside && covered(k), plane = roofed.planes.get(b.id);
     M.rooms.push({ id: b.id, name: b.name, kind: b.kind, bare: b.bare, level, pts, area: k.info.area, c, inside, outside: !inside, floor: b.floor, y: q.y, wall: b.wall, frame: b.frame });
     if (!inside) M.slabs.push({ level, pts, holes: holes[level].filter(h => inPoly(pts, ...centreOf(h))), y: q.y, t: level ? SLAB : Math.max(.04, b.fl), mat: b.floor, block: b.id, ground: !level, base: base0 - s.plinth });
     pts.forEach((p, i) => {

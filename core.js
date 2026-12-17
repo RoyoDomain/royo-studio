@@ -160,7 +160,7 @@ export function checks(s, R, e = estimate(s, R)) {
   out.push(...e.sv.checks, ...e.site.checks);
   budget(); return out;
   function lineCheck() {
-    const tops = e.site.blocks.filter(k => !k.inside).map(k => k.info.top + .45 + (k.base || 0)); if (main) tops.push(g.top + s.plinth);
+    const tops = e.site.blocks.filter(k => !k.inside).map(k => k.info.top + .45 + (k.base || 0) + (k.b.lift || 0)); if (main) tops.push(g.top + s.plinth);
     if (!tops.length) return;
     const top = Math.max(...tops), gap = s.line - top;
     if (gap < s.lineClear) bad(`Overhead line: highest roof is ${f(top)}, gap ${f(gap)}, you require ${f(s.lineClear)}. Lower the roof or resolve with the electricity authority.`);

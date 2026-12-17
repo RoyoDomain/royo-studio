@@ -59,7 +59,7 @@ function wallsPart(ctx, b, P, adders = true) {
 }
 
 function heightsPart(ctx, b, group) {
-  const plane = planeOf(b), fl = num(ctx, 'Floor above ground', 'fl', b.fl);
+  const plane = planeOf(b), fl = num(ctx, 'Floor above ground', 'fl', b.fl) + num(ctx, 'Base height (rooftop or hill; minus for pit)', 'lift', b.lift || 0);
   if (group) return `<p class="note">This room is under the shared roof “${esc(group.name)}”. Set its height and direction below.</p><div class="grid2">${fl}</div>`;
   const pitched = b.roof === 'slope' || b.roof === 'gable';
   const heights = pitched ? num(ctx, 'Floor to eave', 'eave', b.h) + num(ctx, 'Eave to top', 'rise', b.h2 - b.h) + num(ctx, b.roof === 'gable' ? 'Floor to ridge' : 'Floor to top', 'top', b.h2) : num(ctx, b.roof === 'flat' ? 'Floor to roof' : 'Wall height', 'eave', b.h);
@@ -216,6 +216,7 @@ export function roomEvent(ctx, id, e) {
     else if (f === 'rise') save({ ...b, h2: b.h + Math.max(0, value) });
     else if (f === 'top') save({ ...b, h: Math.min(b.h, value), h2: value });
     else if (f === 'fl') save({ ...b, fl: Math.max(0, value) });
+    else if (f === 'lift') save({ ...b, lift: value });
     else if (f === 'falldeg') { const v = parseFloat(value); if (Number.isFinite(v)) save({ ...b, fall: v }); else ctx.redraw(); }
     else if (f === 'frame') save({ ...b, frame: value });
     else if (group) {

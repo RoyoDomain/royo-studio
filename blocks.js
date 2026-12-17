@@ -70,6 +70,7 @@ export function cleanBlock(b) {
     h: num(b.h, 2.1, 15, 3), h2: num(b.h2, 2.1, 18, 3),
     roof: Object.hasOwn(BROOFS, b.roof) ? b.roof : 'slope',
     fl: num(b.fl, 0, 3, .45), // floor above the ground, for rooms outside the main building
+    lift: num(b.lift, -30, 200, 0), // the whole room raised or sunk: rooftop, hillside, pit
     frame: b.frame !== false, // steel columns for this room
     sides: cleanSides(b.sides),
     level: Math.max(0, Math.min(11, Math.round(+b.level) || 0)),
