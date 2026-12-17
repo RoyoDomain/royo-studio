@@ -10,7 +10,7 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "royo-studio"
-database_id = "PASTE_DATABASE_ID"
+database_id = "a4bba387-c2b1-4286-b2c2-db86ca4ceaa9"
 
 # This repository is public, so these are not written here. Set each with: npx wrangler secret put NAME
 #   TEAM_DOMAIN  yourteam.cloudflareaccess.com
